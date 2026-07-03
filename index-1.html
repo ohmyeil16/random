@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!--
+  Stormwatch — a fan-made competitive Fortnite dashboard for a single player.
+  Pure static HTML/CSS/JS. No build step, no server, no framework.
+  Safe to deploy as-is on GitHub Pages, Netlify, Vercel, or any static host.
+  Data sources: api-fortnite.com (free key needed for the Stats tab —
+  no Discord required to sign up), Fortnite-API.com (Shop & News, no key
+  needed at all), Liquipedia (best-effort live competitive lookup).
+-->
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stormwatch — SomethingRando.m</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --void:#0A0D1C; --panel:#12172E; --panel-2:#171D3B;
+    --hairline:#2A3163; --hairline-2:#3A437A;
+    --violet:#8B7CFF; --violet-dim:#5B4FCC; --gold:#FFC857; --teal:#4DD8C4; --red:#FF6B6B;
+    --text:#E7E9F7; --text-dim:#8891B5; --text-faint:#5B6390;
+  }
+  * { box-sizing:border-box; }
+  html,body { margin:0; padding:0; }
+  body { background:var(--void); color:var(--text); font-family:'Inter',sans-serif; -webkit-font-smoothing:antialiased; min-height:100vh; }
+  a { color:inherit; text-decoration:none; }
+  button { cursor:pointer; }
+  .font-display { font-family:'Chakra Petch',sans-serif; }
+  .font-mono { font-family:'JetBrains Mono',monospace; }
+  .clip-corner { clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px)); }
+  .panel { background:var(--panel); border:1px solid var(--hairline); }
+  .panel2 { background:var(--panel-2); border:1px solid var(--hairline); }
+
+  /* layout utilities */
+  .row { display:flex; align-items:center; }
+  .col { display:flex; flex-direction:column; }
+  .items-center { align-items:center; }
+  .justify-between { justify-content:space-between; }
+  .justify-end { justify-content:flex-end; }
+  .justify-center { justify-content:center; }
+  .text-center { text-align:center; }
+  .flex-wrap { flex-wrap:wrap; }
+  .flex-1 { flex:1 1 0%; }
+  .shrink-0 { flex-shrink:0; }
+  .min-w-0 { min-width:0; }
+  .truncate { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .hidden { display:none !important; }
+  .gap-1 { gap:4px; } .gap-2 { gap:8px; } .gap-3 { gap:12px; } .gap-4 { gap:16px; } .gap-5 { gap:20px; } .gap-6 { gap:24px; }
+  .p-2 { padding:8px; } .p-3 { padding:12px; } .p-4 { padding:16px; } .p-5 { padding:20px; }
+  .px-3 { padding-left:12px; padding-right:12px; } .px-4 { padding-left:16px; padding-right:16px; }
+  .py-1 { padding-top:4px; padding-bottom:4px; } .py-2 { padding-top:8px; padding-bottom:8px; }
+  .py-3 { padding-top:12px; padding-bottom:12px; } .py-6 { padding-top:24px; padding-bottom:24px; }
+  .py-8 { padding-top:32px; padding-bottom:32px; } .py-12 { padding-top:48px; padding-bottom:48px; }
+  .mb-2 { margin-bottom:8px; } .mb-3 { margin-bottom:12px; } .mt-auto { margin-top:auto; }
+  .w-full { width:100%; } .h-full { height:100%; }
+  .max-w-6xl { max-width:1152px; } .mx-auto { margin-left:auto; margin-right:auto; }
+  .grid { display:grid; } .grid-cols-1 { grid-template-columns:repeat(1,minmax(0,1fr)); } .grid-cols-2 { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  @media (min-width:640px){
+    .sm-grid-cols-2 { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .sm-grid-cols-3 { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    .sm-inline { display:inline !important; }
+    .sm-max-w-sm { max-width:380px; }
+  }
+  @media (min-width:1024px){
+    .lg-grid-cols-4 { grid-template-columns:repeat(4,minmax(0,1fr)); }
+    .lg-grid-cols-6 { grid-template-columns:repeat(6,minmax(0,1fr)); }
+  }
+  @media (min-width:1280px){
+    .xl-grid-cols-5 { grid-template-columns:repeat(5,minmax(0,1fr)); }
+  }
+
+  /* typography helpers */
+  .eyebrow { font-family:'JetBrains Mono',monospace; text-transform:uppercase; font-size:11px; letter-spacing:.15em; color:var(--violet); margin-bottom:12px; }
+  .label-xs { font-size:10px; letter-spacing:.08em; color:var(--text-dim); }
+  .stat-value { font-size:26px; font-weight:600; color:var(--text); line-height:1; }
+  .accent-dot { width:8px; height:8px; border-radius:999px; display:inline-block; }
+
+  /* header */
+  header.app-header { position:sticky; top:0; z-index:40; background:rgba(10,13,28,0.85); border-bottom:1px solid var(--hairline); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); }
+  .avatar-tile { width:38px; height:38px; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:16px; color:var(--void); background:linear-gradient(135deg,var(--violet),var(--violet-dim)); }
+  .status-pill { display:flex; align-items:center; gap:6px; padding:4px 10px; background:var(--panel-2); border:1px solid var(--hairline); }
+  @keyframes pulseDot { 0%,100%{opacity:1} 50%{opacity:.35} }
+  .pulse-dot { animation:pulseDot 1.8s ease-in-out infinite; }
+  .icon-btn { background:var(--panel-2); border:1px solid var(--hairline); padding:8px; color:var(--text-dim); font-size:14px; line-height:1; }
+  .storm-ring-btn { position:relative; display:flex; align-items:center; justify-content:center; background:none; border:none; padding:0; }
+  .storm-ring-label { position:absolute; font-size:10px; color:var(--text); }
+
+  /* nav tabs */
+  nav.tabnav { max-width:1152px; margin:0 auto; padding:0 16px; display:flex; gap:4px; overflow-x:auto; white-space:nowrap; }
+  .tab-btn { font-family:'JetBrains Mono',monospace; text-transform:uppercase; font-size:11px; letter-spacing:.05em; padding:10px 12px; background:none; border:none; border-bottom:2px solid transparent; color:var(--text-faint); }
+  .tab-btn-active { color:var(--text); border-bottom:2px solid var(--violet); }
+
+  /* buttons / inputs */
+  .btn-primary { background:var(--violet); color:var(--void); font-family:'JetBrains Mono',monospace; text-transform:uppercase; font-size:11px; padding:10px 16px; border:none; }
+  .btn-danger { background:transparent; border:1px solid var(--hairline); color:var(--red); font-family:'JetBrains Mono',monospace; text-transform:uppercase; font-size:12px; padding:10px 16px; }
+  .text-btn { background:none; border:none; display:flex; align-items:center; gap:4px; font-family:'JetBrains Mono',monospace; text-transform:uppercase; font-size:11px; color:var(--text-dim); }
+  .segmented { display:flex; border:1px solid var(--hairline); }
+  .segmented-btn { font-family:'JetBrains Mono',monospace; text-transform:uppercase; font-size:11px; padding:6px 12px; background:transparent; color:var(--text-dim); border:none; }
+  .segmented-btn-active { background:var(--violet); color:var(--void); }
+  .platform-btn { flex:1; padding:8px; font-family:'JetBrains Mono',monospace; text-transform:uppercase; font-size:11px; background:var(--panel-2); color:var(--text-dim); border:1px solid var(--hairline); }
+  .platform-btn-active { background:var(--violet); color:var(--void); }
+  .input { background:var(--panel-2); border:1px solid var(--hairline); color:var(--text); font-size:14px; padding:8px 12px; outline:none; width:100%; }
+  input[type="range"] { accent-color:var(--violet); width:100%; }
+  button:focus-visible, a:focus-visible, input:focus-visible { outline:2px solid var(--violet); outline-offset:2px; }
+
+  /* empty state / skeleton */
+  .empty-state { padding:48px 24px; border:1px dashed var(--hairline-2); }
+  @keyframes pulseBg { 0%,100%{opacity:1} 50%{opacity:.5} }
+  .skeleton { animation:pulseBg 1.5s ease-in-out infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .spin { display:inline-block; animation:spin 1s linear infinite; }
+  @media (prefers-reduced-motion: reduce) { .pulse-dot,.spin,.skeleton { animation:none !important; } }
+
+  /* data table */
+  table.data-table { width:100%; border-collapse:collapse; font-size:12px; }
+  table.data-table th { text-align:left; color:var(--text-faint); font-family:'JetBrains Mono',monospace; text-transform:uppercase; font-weight:500; padding-bottom:8px; }
+  table.data-table td { padding:8px 0; border-top:1px solid var(--hairline); color:var(--text-dim); }
+  table.data-table td.td-strong { color:var(--text); }
+
+  /* mode bars */
+  .mode-bars { display:flex; justify-content:space-around; align-items:flex-end; gap:16px; padding-top:8px; }
+  .mode-col { display:flex; flex-direction:column; align-items:center; gap:8px; }
+  .mode-bars-row { display:flex; align-items:flex-end; gap:8px; }
+  .bar-wrap { display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; }
+  .bar { width:26px; }
+  .bar-value { font-size:10px; color:var(--text-dim); margin-bottom:4px; }
+  .mode-label { font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--text-faint); }
+
+  /* shop */
+  .shop-card { overflow:hidden; }
+  .shop-img-wrap { aspect-ratio:1; background:var(--panel-2); position:relative; }
+  .rarity-bar { position:absolute; top:0; left:0; right:0; height:3px; }
+
+  /* settings overlay */
+  .overlay { position:fixed; inset:0; z-index:50; background:rgba(5,6,14,0.7); display:flex; justify-content:flex-end; }
+  .drawer { height:100%; width:100%; overflow-y:auto; padding:20px; display:flex; flex-direction:column; gap:20px; background:var(--panel); border-left:1px solid var(--hairline); }
+  .hint { font-size:11px; color:var(--text-faint); line-height:1.5; }
+  .link-line { display:flex; align-items:center; gap:4px; font-size:12px; color:var(--violet); }
+  .key-input-wrap { background:var(--panel-2); border:1px solid var(--hairline); }
+  .key-input-wrap .input { background:transparent; border:none; }
+
+  footer.app-footer { max-width:1152px; margin:24px auto 0; padding:32px 16px; border-top:1px solid var(--hairline); font-size:11px; color:var(--text-faint); line-height:1.7; }
+  main.app-main { max-width:1152px; margin:0 auto; padding:24px 16px; }
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <div class="max-w-6xl mx-auto row justify-between gap-3" style="padding:12px 16px;">
+    <div class="row gap-3 min-w-0">
+      <div class="avatar-tile clip-corner shrink-0 font-display" id="avatarTile"></div>
+      <div class="min-w-0">
+        <div class="font-mono" style="font-size:10px; letter-spacing:.15em; color:var(--text-faint); text-transform:uppercase;">Stormwatch · Competitive Tracker</div>
+        <div class="font-display truncate" id="playerNameHeader" style="font-size:17px; font-weight:600;"></div>
+      </div>
+    </div>
+    <div class="row gap-2 shrink-0">
+      <div id="statusPill" class="status-pill"></div>
+      <span id="lastUpdatedLabel" class="font-mono hidden sm-inline" style="font-size:11px; color:var(--text-faint);"></span>
+      <div id="stormRingContainer" style="display:none;"></div>
+      <button class="icon-btn" onclick="toggleSettings(true)" aria-label="Open settings">⚙</button>
+    </div>
+  </div>
+  <nav class="tabnav" id="tabNav">
+    <button class="tab-btn tab-btn-active" id="tab-overview" onclick="setTab('overview')">Overview</button>
+    <button class="tab-btn" id="tab-competitive" onclick="setTab('competitive')">Competitive</button>
+    <button class="tab-btn" id="tab-shop" onclick="setTab('shop')">Shop</button>
+    <button class="tab-btn" id="tab-news" onclick="setTab('news')">News</button>
+  </nav>
+</header>
+
+<main class="app-main" id="mainContent"></main>
+
+<footer class="app-footer">
+  Unofficial fan-made dashboard. Stats via Fortnite-API.com, competitive data via Liquipedia. Not affiliated with or endorsed by Epic Games. Fortnite is a trademark of Epic Games, Inc.
+</footer>
+
+<div id="settingsOverlay" class="overlay hidden" onclick="toggleSettings(false)">
+  <div class="drawer sm-max-w-sm" onclick="event.stopPropagation()">
+    <div class="row justify-between items-center">
+      <span class="font-display" style="font-size:18px;">Settings</span>
+      <button class="icon-btn" onclick="toggleSettings(false)" aria-label="Close settings">✕</button>
+    </div>
+
+    <div class="col gap-2">
+      <label class="eyebrow" style="margin-bottom:0;">Player name</label>
+      <input id="draftNameInput" class="input" oninput="draftState.playerName=this.value">
+    </div>
+
+    <div class="col gap-2">
+      <label class="eyebrow" style="margin-bottom:0;">Platform</label>
+      <div class="row gap-2">
+        <button id="platformBtn-epic" class="platform-btn" onclick="selectDraftPlatform('epic')">Epic</button>
+        <button id="platformBtn-psn" class="platform-btn" onclick="selectDraftPlatform('psn')">PSN</button>
+        <button id="platformBtn-xbl" class="platform-btn" onclick="selectDraftPlatform('xbl')">Xbox</button>
+      </div>
+    </div>
+
+    <div class="col gap-2">
+      <label class="eyebrow" style="margin-bottom:0;">api-fortnite.com key</label>
+      <div class="row key-input-wrap">
+        <input id="draftKeyInput" type="password" placeholder="Paste your key" class="input flex-1" oninput="draftState.apiKey=this.value">
+        <button id="showKeyBtn" class="text-btn" style="padding:0 12px;" onclick="toggleShowKey()">Show</button>
+      </div>
+      <a href="https://www.api-fortnite.com/login" target="_blank" rel="noreferrer" class="link-line">Get a free key at api-fortnite.com ↗</a>
+      <span class="hint">No Discord needed for this one. Stored only in this browser's local storage and sent directly to api-fortnite.com when fetching stats — it stays on your deployed site only, and never touches Claude or Anthropic.</span>
+    </div>
+
+    <div class="col gap-2">
+      <label class="eyebrow" id="intervalLabel" style="margin-bottom:0;">Auto-refresh every 90s</label>
+      <input id="draftIntervalInput" type="range" min="30" max="300" step="15" oninput="onDraftIntervalInput(this.value)">
+    </div>
+
+    <div class="row gap-2" style="margin-top:auto; padding-top:16px; border-top:1px solid var(--hairline);">
+      <button class="btn-primary flex-1" onclick="saveSettings()">Save</button>
+      <button class="btn-danger" id="clearKeyBtn" onclick="clearKey()">Clear key</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================== Constants ============================== */
+const PLAYER_NAME_DEFAULT = "SomethingRando.m";
+const ACCOUNT_URL = "https://prod.api-fortnite.com/api/v1/account/displayName/";
+const STATS_URL = "https://prod.api-fortnite.com/api/v2/stats/";
+const SHOP_URL = "https://fortnite-api.com/v2/shop";
+const NEWS_URL = "https://fortnite-api.com/v2/news/br";
+const LIQUIPEDIA_URL = "https://liquipedia.net/fortnite/api.php";
+
+const RARITY_COLORS = {
+  common:"#9AA0A6", uncommon:"#5CB85C", rare:"#4C9BE8", epic:"#B366F0",
+  legendary:"#F0A64C", mythic:"#F0D64C", exotic:"#4DD8C4", icon:"#4DD8C4",
+  gaminglegends:"#FF5D8F", marvel:"#E23636", dc:"#5C7DEB", starwars:"#5C7DEB",
+  slurp:"#4CE0D8", frozen:"#9FE3F0", lava:"#F0704C", shadow:"#6B6F80", dark:"#6B6F80"
+};
+
+let state = {
+  playerName: PLAYER_NAME_DEFAULT,
+  accountType: "epic",
+  timeWindow: "lifetime",
+  apiKey: "",
+  refreshInterval: 90,
+  remaining: 90,
+  activeTab: "overview",
+  stats: null, statsLoading:false, statsError:null, lastUpdated:null,
+  shop:null, shopLoading:false, shopError:null,
+  news:null, newsLoading:false, newsError:null,
+  liq:null, liqLoading:false, liqError:null
+};
+let draftState = { playerName:"", accountType:"epic", apiKey:"", refreshInterval:90 };
+let stormRingCircumference = 0;
+let countdownInterval = null;
+
+/* ============================== Helpers ============================== */
+function escapeHtml(str){
+  if(str===null||str===undefined) return "";
+  return String(str).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
+function fmtNum(n){ if(n===null||n===undefined||isNaN(Number(n))) return "—"; return Math.round(Number(n)).toLocaleString("en-US"); }
+function fmtDec(n,d){ d = d||2; if(n===null||n===undefined||isNaN(Number(n))) return "—"; return Number(n).toFixed(d); }
+function fmtPct(n,d){ d = (d===undefined)?1:d; if(n===null||n===undefined||isNaN(Number(n))) return "—"; return Number(n).toFixed(d)+"%"; }
+function timeAgo(ts){
+  if(!ts) return "never";
+  const s = Math.floor((Date.now()-Number(ts))/1000);
+  if(s<5) return "just now";
+  if(s<60) return s+"s ago";
+  const m = Math.floor(s/60);
+  if(m<60) return m+"m ago";
+  const h = Math.floor(m/60);
+  return h+"h ago";
+}
+function rarityColor(key){
+  if(!key) return "#8B7CFF";
+  const k = String(key).toLowerCase().replace(/[\s_-]/g,"");
+  return RARITY_COLORS[k] || "#8B7CFF";
+}
+function statsErrorTitle(code){
+  if(code==="badkey") return "That API key was rejected";
+  if(code==="notfound") return "No public stats found";
+  if(code==="network") return "Couldn't reach api-fortnite.com";
+  return "Something went wrong";
+}
+function statsErrorBody(code, name){
+  const n = escapeHtml(name);
+  if(code==="badkey") return "Double-check the key in Settings, or generate a new one at api-fortnite.com/login.";
+  if(code==="notfound") return `"${n}" wasn't found, or their stats are set to private. Stats only show up when a player's Epic privacy setting is Public.`;
+  if(code==="network") return "The request may have been blocked by your browser, or api-fortnite.com's CORS policy. Try refreshing — if this keeps happening, tell me and I'll look into a workaround.";
+  return "Try refreshing — if it keeps happening, the API may be temporarily down.";
+}
+
+/* ============================== Persistence (localStorage) ============================== */
+function loadPersisted(){
+  try{
+    const raw = localStorage.getItem("fnt_settings");
+    if(raw){
+      const p = JSON.parse(raw);
+      if(p.playerName) state.playerName = p.playerName;
+      if(p.accountType) state.accountType = p.accountType;
+      if(p.timeWindow) state.timeWindow = p.timeWindow;
+      if(p.apiKey) state.apiKey = p.apiKey;
+      if(p.refreshInterval) state.refreshInterval = p.refreshInterval;
+    }
+  }catch(e){ /* no saved settings yet */ }
+  try{
+    const raw2 = localStorage.getItem("fnt_lastStats");
+    if(raw2){
+      const p2 = JSON.parse(raw2);
+      if(p2.data) state.stats = p2.data;
+      if(p2.ts) state.lastUpdated = p2.ts;
+    }
+  }catch(e){ /* no cache yet */ }
+}
+function persistSettings(){
+  try{
+    localStorage.setItem("fnt_settings", JSON.stringify({
+      playerName: state.playerName, accountType: state.accountType,
+      apiKey: state.apiKey, refreshInterval: state.refreshInterval, timeWindow: state.timeWindow
+    }));
+  }catch(e){ /* storage unavailable — settings just won't persist */ }
+}
+
+/* ============================== Small render helpers ============================== */
+function statCard(label, value, accent, sub){
+  return `<div class="panel clip-corner p-4 col gap-2">
+    <div class="row justify-between items-center">
+      <span class="font-mono label-xs" style="text-transform:uppercase;">${label}</span>
+      <span class="accent-dot" style="background:${accent}"></span>
+    </div>
+    <div class="font-display stat-value">${value}</div>
+    ${sub ? `<div class="font-mono" style="font-size:11px;color:var(--text-faint);">${escapeHtml(sub)}</div>` : ""}
+  </div>`;
+}
+function emptyState(title, body, actionHtml){
+  return `<div class="empty-state clip-corner col items-center text-center gap-3">
+    <div class="font-display" style="font-size:16px;">${escapeHtml(title)}</div>
+    <div style="font-size:13px;color:var(--text-dim);max-width:380px;">${body}</div>
+    ${actionHtml||""}
+  </div>`;
+}
+function legendDot(color,label){
+  return `<span class="row gap-1" style="font-size:11px;color:var(--text-dim);"><span style="width:8px;height:8px;background:${color};display:inline-block;"></span>${label}</span>`;
+}
+function linkCard(href,title,body){
+  return `<a href="${escapeHtml(href)}" target="_blank" rel="noreferrer" class="panel2 clip-corner p-4 col gap-1">
+    <div class="row justify-between items-center"><span style="font-size:14px;font-weight:600;">${escapeHtml(title)}</span><span style="color:var(--violet);">↗</span></div>
+    <span style="font-size:12px;color:var(--text-faint);">${escapeHtml(body)}</span>
+  </a>`;
+}
+function linkRow(href,label){
+  return `<a href="${escapeHtml(href)}" target="_blank" rel="noreferrer" class="panel2 row justify-between items-center px-3 py-2">
+    <span style="font-size:13px;">${escapeHtml(label)}</span><span style="color:var(--text-faint);">›</span>
+  </a>`;
+}
+
+/* ============================== Derived data ============================== */
+// api-fortnite.com's exact response shape isn't independently verified on my end,
+// so these helpers try several plausible paths per field instead of assuming one.
+function deepGet(obj, path){
+  try{ return path.split(".").reduce(function(o,k){ return (o && o[k]!==undefined) ? o[k] : undefined; }, obj); }
+  catch(e){ return undefined; }
+}
+function pick(obj, paths){
+  for(let i=0;i<paths.length;i++){
+    const v = deepGet(obj, paths[i]);
+    if(v!==undefined && v!==null) return v;
+  }
+  return undefined;
+}
+function getOverall(){
+  if(!state.stats) return null;
+  const s = state.stats;
+  return {
+    wins: pick(s, ["stats.all.overall.wins","overall.wins","all.overall.wins","wins","lifetime.wins"]),
+    kills: pick(s, ["stats.all.overall.kills","overall.kills","all.overall.kills","kills","lifetime.kills"]),
+    matches: pick(s, ["stats.all.overall.matches","overall.matches","all.overall.matches","matches","matchesPlayed","lifetime.matches"]),
+    kd: pick(s, ["stats.all.overall.kd","overall.kd","all.overall.kd","kd","kdRatio"]),
+    winRate: pick(s, ["stats.all.overall.winRate","overall.winRate","all.overall.winRate","winRate","winPercentage"]),
+    top10: pick(s, ["stats.all.overall.top10","overall.top10","all.overall.top10","top10"]),
+    killsPerMatch: pick(s, ["stats.all.overall.killsPerMatch","overall.killsPerMatch","killsPerMatch"]),
+    score: pick(s, ["stats.all.overall.score","overall.score","score"])
+  };
+}
+function getBattlePass(){
+  const bp = pick(state.stats||{}, ["battlePass","stats.battlePass"]);
+  return (bp && bp.level!=null) ? bp : null;
+}
+function getModeChartData(){
+  if(!state.stats || !state.stats.stats || !state.stats.stats.all) return [];
+  const all = state.stats.stats.all;
+  const modes = [{key:"solo",label:"Solo"},{key:"duo",label:"Duo"},{key:"squad",label:"Squad"}];
+  const out = [];
+  modes.forEach(function(m){
+    const d = all[m.key];
+    if(d && d.matches){ out.push({mode:m.label, wins:d.wins||0, kills:d.kills||0}); }
+  });
+  return out;
+}
+function getInputBreakdown(){
+  if(!state.stats || !state.stats.stats) return [];
+  const s = state.stats.stats;
+  const map = [{key:"keyboardMouse",label:"Keyboard/Mouse"},{key:"gamepad",label:"Gamepad"},{key:"touch",label:"Touch"}];
+  const out = [];
+  map.forEach(function(m){
+    const d = s[m.key] && s[m.key].overall;
+    if(d && d.matches){ out.push({label:m.label, matches:d.matches, wins:d.wins, kd:d.kd, winRate:d.winRate}); }
+  });
+  return out;
+}
+function getShopItems(){
+  if(!state.shop) return [];
+  const entries = state.shop.entries || (state.shop.featured && state.shop.featured.entries) || [];
+  const out = [];
+  entries.slice(0,30).forEach(function(entry,i){
+    const item = (entry.brItems&&entry.brItems[0]) || (entry.items&&entry.items[0]) || (entry.tracks&&entry.tracks[0]) || (entry.instruments&&entry.instruments[0]) || null;
+    const image = (item&&item.images&&(item.images.icon||item.images.smallIcon)) || (entry.newDisplayAsset&&entry.newDisplayAsset.renderImages&&entry.newDisplayAsset.renderImages[0]&&entry.newDisplayAsset.renderImages[0].image) || null;
+    const rarity = (item&&item.rarity&&item.rarity.value) || (item&&item.series&&item.series.value) || "common";
+    const price = (entry.finalPrice!=null) ? entry.finalPrice : ((entry.price&&entry.price.finalPrice!=null) ? entry.price.finalPrice : (entry.regularPrice!=null?entry.regularPrice:null));
+    const name = (item&&item.name) || "Featured Item";
+    if(image) out.push({key:entry.offerId||("shop-"+i), name:name, image:image, rarity:rarity, price:price});
+  });
+  return out;
+}
+function getNewsItems(){
+  if(!state.news) return [];
+  const list = state.news.motds || state.news.messages || [];
+  return list.map(function(m,i){
+    return { key:"news-"+i, title:m.title||m.headline||"Fortnite News", body:m.body||m.description||"", image:m.image||m.tileImage||null };
+  });
+}
+
+/* ============================== Tab renderers ============================== */
+function renderOverview(){
+  const toggle = `<div class="row justify-between items-center flex-wrap gap-3">
+    <div class="eyebrow" style="margin-bottom:0;">Player Overview</div>
+    <div class="segmented">
+      ${["lifetime","season"].map(function(w){ return `<button class="segmented-btn${state.timeWindow===w?" segmented-btn-active":""}" onclick="setTimeWindow('${w}')">${w}</button>`; }).join("")}
+    </div>
+  </div>`;
+
+  let body = "";
+  if(!state.apiKey){
+    body = emptyState("Add an api-fortnite.com key to pull live stats", "Stats come from the free community service api-fortnite.com — no Discord account needed, just a normal signup. Grab a free key, paste it into Settings, and this fills in automatically.",
+      `<button class="btn-primary" onclick="toggleSettings(true)">Open Settings</button>`);
+  } else if(state.statsLoading && !state.stats){
+    body = `<div class="grid grid-cols-2 sm-grid-cols-3 lg-grid-cols-6 gap-3">${Array(6).fill('<div class="skeleton clip-corner panel" style="height:96px;"></div>').join("")}</div>`;
+  } else if(state.statsError && !state.stats){
+    body = emptyState(statsErrorTitle(state.statsError), statsErrorBody(state.statsError, state.playerName),
+      `<button class="btn-primary" onclick="fetchStats()">Try Again</button>`);
+  } else if(state.stats){
+    const overall = getOverall();
+    const battlePass = getBattlePass();
+    const matchedName = (state.stats.account && state.stats.account.name) || state.playerName;
+
+    const hero = `<div class="grid grid-cols-2 sm-grid-cols-3 lg-grid-cols-6 gap-3">
+      ${statCard("WINS", fmtNum(overall&&overall.wins), "var(--gold)", overall?("Top 10: "+fmtNum(overall.top10)):null)}
+      ${statCard("K/D", fmtDec(overall&&overall.kd), "var(--red)", null)}
+      ${statCard("WIN RATE", fmtPct(overall&&overall.winRate), "var(--teal)", null)}
+      ${statCard("KILLS", fmtNum(overall&&overall.kills), "var(--violet)", overall?(fmtDec(overall.killsPerMatch)+" / match"):null)}
+      ${statCard("MATCHES", fmtNum(overall&&overall.matches), "var(--text-dim)", null)}
+      ${statCard("SCORE", fmtNum(overall&&overall.score), "var(--gold)", null)}
+    </div>`;
+
+    const modeData = getModeChartData();
+    const chartBlock = modeData.length ? `<div class="panel clip-corner p-4">
+      <div class="eyebrow">Wins &amp; Kills by Mode</div>
+      <div id="modeBarsContainer" class="mode-bars"></div>
+      <div class="row gap-4" style="margin-top:10px;">${legendDot("var(--gold)","Wins")}${legendDot("var(--violet)","Kills")}</div>
+    </div>` : "";
+
+    const inputRows = getInputBreakdown();
+    const inputBlock = inputRows.length ? `<div class="panel clip-corner p-4" style="overflow-x:auto;">
+      <div class="eyebrow">By Input Method</div>
+      <table class="data-table"><thead><tr><th>Input</th><th>Matches</th><th>Wins</th><th>K/D</th><th>Win%</th></tr></thead><tbody>
+      ${inputRows.map(function(r){ return `<tr><td class="td-strong">${escapeHtml(r.label)}</td><td class="font-mono">${fmtNum(r.matches)}</td><td class="font-mono" style="color:var(--gold);">${fmtNum(r.wins)}</td><td class="font-mono">${fmtDec(r.kd)}</td><td class="font-mono">${fmtPct(r.winRate)}</td></tr>`; }).join("")}
+      </tbody></table>
+    </div>` : "";
+
+    const bpBlock = battlePass ? `<div class="panel clip-corner p-4">
+      <div class="eyebrow">Battle Pass</div>
+      <div class="row justify-between mb-2"><span style="font-size:13px;color:var(--text-dim);">Level ${battlePass.level!=null?battlePass.level:"—"}</span><span class="font-mono" style="font-size:12px;color:var(--text-faint);">${fmtPct(battlePass.progress)}</span></div>
+      <div style="height:6px;background:var(--hairline);width:100%;"><div style="height:6px;width:${battlePass.progress||0}%;background:linear-gradient(90deg,var(--violet),var(--gold));"></div></div>
+    </div>` : "";
+
+    const debugBlock = `<details class="panel clip-corner p-3">
+      <summary class="font-mono" style="font-size:11px;color:var(--text-faint);cursor:pointer;">Debug: raw stats response</summary>
+      <pre class="font-mono" style="font-size:10px;color:var(--text-dim);white-space:pre-wrap;word-break:break-word;margin-top:8px;max-height:240px;overflow:auto;">${escapeHtml(JSON.stringify(state.stats,null,2))}</pre>
+    </details>`;
+
+    body = `<div class="font-mono" style="font-size:11px;color:var(--text-faint);">Matched account: <span style="color:var(--text-dim);">${escapeHtml(matchedName)}</span></div>${hero}${chartBlock}${inputBlock}${bpBlock}${debugBlock}`;
+  }
+
+  return `<div class="col gap-6">${toggle}${body}</div>`;
+}
+
+function renderCompetitive(){
+  const nameEsc = escapeHtml(state.playerName);
+  const intro = `<div class="panel clip-corner p-4">
+    <div style="font-size:13px;color:var(--text-dim);line-height:1.6;">Competitive results only exist for players who have actually entered Epic-run tournaments — Cash Cups, Arena finals, FNCS and so on. Most accounts never touch that bracket, so an empty result below usually just means <span style="color:var(--text);">${nameEsc}</span> hasn't competed, not that tracking is broken.</div>
+  </div>`;
+
+  let liqBlock;
+  if(state.liq && state.liq.found){
+    liqBlock = `<a href="${escapeHtml(state.liq.url)}" target="_blank" rel="noreferrer" class="panel2 row justify-between items-center p-3">
+      <div><div style="font-size:14px;font-weight:600;">${escapeHtml(state.liq.title)}</div><div style="font-size:12px;color:var(--text-faint);">Open competitive profile on Liquipedia</div></div>
+      <span style="color:var(--violet);">↗</span>
+    </a>`;
+  } else {
+    liqBlock = `<div style="font-size:13px;color:var(--text-faint);">No Liquipedia page found for "${nameEsc}"${state.liqError?" — the live lookup is unavailable right now":" — they're likely not a tracked competitive entrant"}.</div>`;
+  }
+
+  const lookupBlock = `<div class="panel clip-corner p-5">
+    <div class="row justify-between items-center mb-3"><span class="eyebrow" style="margin-bottom:0;">Liquipedia Lookup</span>${state.liqLoading?'<span class="spin font-mono" style="color:var(--text-faint);">⟳</span>':""}</div>
+    ${liqBlock}
+  </div>`;
+
+  const manualLinks = `<div>
+    <div class="eyebrow">Check manually</div>
+    <div class="grid grid-cols-1 sm-grid-cols-3 gap-3">
+      ${linkCard("https://liquipedia.net/fortnite/index.php?search="+encodeURIComponent(state.playerName)+"&title=Special:Search","Liquipedia","Tournament results, placements, teams")}
+      ${linkCard("https://fortnitetracker.com/profile/all/"+encodeURIComponent(state.playerName),"Fortnite Tracker","Power Ranking & Arena stats")}
+      ${linkCard("https://www.google.com/search?q="+encodeURIComponent('"'+state.playerName+'"')+"+site:esportsearnings.com","Esports Earnings","Prize money by tournament")}
+    </div>
+  </div>`;
+
+  const calendarBlock = `<div class="panel clip-corner p-4">
+    <div class="eyebrow">Live competitive calendar</div>
+    <div style="font-size:13px;color:var(--text-dim);margin-bottom:10px;line-height:1.6;">For current brackets, standings and schedules across every tier, Liquipedia's own pages update continuously — more reliable than anything baked statically into this dashboard.</div>
+    <div class="col gap-2">
+      ${linkRow("https://liquipedia.net/fortnite/Recent_Tournament_Results","Recent tournament results")}
+      ${linkRow("https://liquipedia.net/fortnite/Portal:Statistics","Prize money & statistics portal")}
+    </div>
+  </div>`;
+
+  return `<div class="col gap-6"><div class="eyebrow">Tournaments &amp; Competitive</div>${intro}${lookupBlock}${manualLinks}${calendarBlock}</div>`;
+}
+
+function renderShop(){
+  const header = `<div class="row justify-between items-center">
+    <div class="eyebrow" style="margin-bottom:0;">Item Shop — Today</div>
+    <button class="text-btn" onclick="fetchShop()">${state.shopLoading?'<span class="spin">⟳</span>':"⟳"} Refresh</button>
+  </div>`;
+  const items = getShopItems();
+  let body;
+  if(state.shopError && !items.length){
+    body = emptyState("Shop unavailable","Couldn't load today's item shop. Try refreshing.",`<button class="btn-primary" onclick="fetchShop()">Retry</button>`);
+  } else if(state.shopLoading && !items.length){
+    body = `<div class="grid grid-cols-2 sm-grid-cols-3 lg-grid-cols-4 xl-grid-cols-5 gap-3">${Array(10).fill('<div class="skeleton clip-corner panel" style="aspect-ratio:1;"></div>').join("")}</div>`;
+  } else {
+    body = `<div class="grid grid-cols-2 sm-grid-cols-3 lg-grid-cols-4 xl-grid-cols-5 gap-3">
+      ${items.map(function(item){
+        const rc = rarityColor(item.rarity);
+        return `<div class="panel clip-corner col shop-card" style="border-color:${rc}55;">
+          <div class="shop-img-wrap">
+            ${item.image?`<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" style="width:100%;height:100%;object-fit:contain;">`:""}
+            <div class="rarity-bar" style="background:${rc};"></div>
+          </div>
+          <div class="p-2 col gap-1">
+            <span style="font-size:12px;font-weight:600;line-height:1.2;">${escapeHtml(item.name)}</span>
+            ${(item.price!=null)?`<span class="font-mono" style="font-size:12px;color:var(--gold);">${fmtNum(item.price)} V-Bucks</span>`:""}
+          </div>
+        </div>`;
+      }).join("")}
+    </div>`;
+  }
+  return `<div class="col gap-4">${header}${body}</div>`;
+}
+
+function renderNews(){
+  const header = `<div class="row justify-between items-center">
+    <div class="eyebrow" style="margin-bottom:0;">Battle Royale News</div>
+    <button class="text-btn" onclick="fetchNews()">${state.newsLoading?'<span class="spin">⟳</span>':"⟳"} Refresh</button>
+  </div>`;
+  const items = getNewsItems();
+  let body;
+  if(!items.length && !state.newsLoading){
+    body = emptyState("No news right now","Nothing in Epic's news feed at the moment — check back later.","");
+  } else {
+    body = `<div class="grid grid-cols-1 sm-grid-cols-2 gap-3">
+      ${items.map(function(n){
+        return `<div class="panel clip-corner" style="overflow:hidden;">
+          ${n.image?`<img src="${escapeHtml(n.image)}" alt="" style="width:100%;height:140px;object-fit:cover;">`:""}
+          <div class="p-3">
+            <div style="font-size:14px;font-weight:600;margin-bottom:4px;">${escapeHtml(n.title)}</div>
+            ${n.body?`<div style="font-size:12px;color:var(--text-dim);line-height:1.5;">${escapeHtml(n.body)}</div>`:""}
+          </div>
+        </div>`;
+      }).join("")}
+    </div>`;
+  }
+  return `<div class="col gap-4">${header}${body}</div>`;
+}
+
+/* ============================== Main render dispatch ============================== */
+function refreshMain(){
+  const el = document.getElementById("mainContent");
+  if(state.activeTab==="overview") el.innerHTML = renderOverview();
+  else if(state.activeTab==="competitive") el.innerHTML = renderCompetitive();
+  else if(state.activeTab==="shop") el.innerHTML = renderShop();
+  else if(state.activeTab==="news") el.innerHTML = renderNews();
+  if(state.activeTab==="overview") drawModeBars();
+}
+function setTab(key){
+  state.activeTab = key;
+  ["overview","competitive","shop","news"].forEach(function(k){
+    const btn = document.getElementById("tab-"+k);
+    if(!btn) return;
+    if(k===key) btn.classList.add("tab-btn-active"); else btn.classList.remove("tab-btn-active");
+  });
+  refreshMain();
+}
+function setTimeWindow(w){
+  state.timeWindow = w;
+  persistSettings();
+  refreshMain();
+  if(state.apiKey) fetchStats();
+}
+function drawModeBars(){
+  const container = document.getElementById("modeBarsContainer");
+  if(!container) return;
+  const data = getModeChartData();
+  if(!data.length) return;
+  let max = 1;
+  data.forEach(function(d){ max = Math.max(max, d.wins, d.kills); });
+  const maxHeight = 140;
+  container.innerHTML = data.map(function(d){
+    const winsH = Math.max(4, Math.round((d.wins/max)*maxHeight));
+    const killsH = Math.max(4, Math.round((d.kills/max)*maxHeight));
+    return `<div class="mode-col">
+      <div class="mode-bars-row" style="height:${maxHeight}px;">
+        <div class="bar-wrap"><div class="bar-value font-mono">${fmtNum(d.wins)}</div><div class="bar" style="height:${winsH}px;background:var(--gold);"></div></div>
+        <div class="bar-wrap"><div class="bar-value font-mono">${fmtNum(d.kills)}</div><div class="bar" style="height:${killsH}px;background:var(--violet);"></div></div>
+      </div>
+      <div class="mode-label font-mono">${escapeHtml(d.mode)}</div>
+    </div>`;
+  }).join("");
+}
+
+/* ============================== Header widgets ============================== */
+function updateHeaderIdentity(){
+  document.getElementById("playerNameHeader").textContent = state.playerName;
+  document.getElementById("avatarTile").textContent = state.playerName.slice(0,1).toUpperCase();
+}
+function computeStatus(){
+  if(!state.apiKey) return "nokey";
+  if(state.statsLoading && !state.stats) return "loading";
+  if(state.statsError && !state.stats) return "offline";
+  if(state.stats) return "live";
+  return "nokey";
+}
+function updateStatusPill(){
+  const map = {
+    live:{color:"var(--teal)", label:"LIVE", pulse:true},
+    loading:{color:"var(--gold)", label:"SYNCING", pulse:false},
+    nokey:{color:"var(--text-faint)", label:"NO KEY", pulse:false},
+    offline:{color:"var(--red)", label:"OFFLINE", pulse:false}
+  };
+  const m = map[computeStatus()];
+  document.getElementById("statusPill").innerHTML =
+    `<span class="${m.pulse?"pulse-dot":""}" style="width:6px;height:6px;border-radius:999px;background:${m.color};display:inline-block;"></span>
+     <span class="font-mono" style="font-size:10px;letter-spacing:.1em;color:${m.color};">${m.label}</span>`;
+}
+function updateStormRingVisibility(){
+  document.getElementById("stormRingContainer").style.display = state.apiKey ? "flex" : "none";
+}
+function buildStormRing(){
+  const container = document.getElementById("stormRingContainer");
+  const size=46, stroke=3.5, r=(size-stroke)/2, c=2*Math.PI*r;
+  stormRingCircumference = c;
+  container.innerHTML = `<button class="storm-ring-btn" style="width:${size}px;height:${size}px;" onclick="manualRefresh()" title="Refresh stats now" aria-label="Refresh stats now">
+    <svg width="${size}" height="${size}" style="transform:rotate(-90deg);">
+      <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="#2A3163" stroke-width="${stroke}"></circle>
+      <circle id="stormArc" cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="url(#stormGradient)" stroke-width="${stroke}" stroke-dasharray="${c}" stroke-dashoffset="0" stroke-linecap="round" style="transition:stroke-dashoffset 1s linear;"></circle>
+      <defs><linearGradient id="stormGradient" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#8B7CFF"></stop><stop offset="100%" stop-color="#FFC857"></stop></linearGradient></defs>
+    </svg>
+    <span id="stormRingLabel" class="storm-ring-label font-mono"></span>
+  </button>`;
+  updateStormRingVisibility();
+}
+function renderStormRingFrame(){
+  const arc = document.getElementById("stormArc");
+  const label = document.getElementById("stormRingLabel");
+  if(!arc) return;
+  const fraction = state.refreshInterval ? Math.max(0, Math.min(1, state.remaining/state.refreshInterval)) : 0;
+  arc.setAttribute("stroke-dashoffset", stormRingCircumference * (1-fraction));
+  if(label) label.textContent = state.statsLoading ? "⟳" : String(state.remaining);
+}
+function restartCountdown(){
+  clearInterval(countdownInterval);
+  state.remaining = state.refreshInterval;
+  renderStormRingFrame();
+  countdownInterval = setInterval(tickStormRing, 1000);
+}
+function tickStormRing(){
+  state.remaining -= 1;
+  if(state.remaining<=0){
+    state.remaining = state.refreshInterval;
+    if(state.apiKey) fetchStats();
+  }
+  renderStormRingFrame();
+  const label = document.getElementById("lastUpdatedLabel");
+  if(label) label.textContent = timeAgo(state.lastUpdated);
+}
+function manualRefresh(){
+  fetchStats();
+  state.remaining = state.refreshInterval;
+  renderStormRingFrame();
+}
+
+/* ============================== Settings drawer ============================== */
+function toggleSettings(open){
+  const el = document.getElementById("settingsOverlay");
+  if(open){ populateSettingsDraft(); el.classList.remove("hidden"); }
+  else { el.classList.add("hidden"); }
+}
+function populateSettingsDraft(){
+  draftState = { playerName: state.playerName, accountType: state.accountType, apiKey: state.apiKey, refreshInterval: state.refreshInterval };
+  document.getElementById("draftNameInput").value = state.playerName;
+  document.getElementById("draftKeyInput").value = state.apiKey;
+  document.getElementById("draftKeyInput").type = "password";
+  document.getElementById("showKeyBtn").textContent = "Show";
+  document.getElementById("draftIntervalInput").value = state.refreshInterval;
+  document.getElementById("intervalLabel").textContent = "Auto-refresh every " + state.refreshInterval + "s";
+  selectDraftPlatform(state.accountType);
+  document.getElementById("clearKeyBtn").style.display = state.apiKey ? "" : "none";
+}
+function selectDraftPlatform(k){
+  draftState.accountType = k;
+  ["epic","psn","xbl"].forEach(function(key){
+    const btn = document.getElementById("platformBtn-"+key);
+    if(!btn) return;
+    if(key===k) btn.classList.add("platform-btn-active"); else btn.classList.remove("platform-btn-active");
+  });
+}
+function toggleShowKey(){
+  const input = document.getElementById("draftKeyInput");
+  const btn = document.getElementById("showKeyBtn");
+  if(input.type==="password"){ input.type="text"; btn.textContent="Hide"; } else { input.type="password"; btn.textContent="Show"; }
+}
+function onDraftIntervalInput(v){
+  draftState.refreshInterval = Number(v);
+  document.getElementById("intervalLabel").textContent = "Auto-refresh every " + v + "s";
+}
+function saveSettings(){
+  state.playerName = (draftState.playerName||"").trim() || PLAYER_NAME_DEFAULT;
+  state.accountType = draftState.accountType;
+  state.apiKey = (draftState.apiKey||"").trim();
+  state.refreshInterval = draftState.refreshInterval;
+  persistSettings();
+  toggleSettings(false);
+  updateHeaderIdentity();
+  updateStormRingVisibility();
+  restartCountdown();
+  updateStatusPill();
+  refreshMain();
+  if(state.apiKey) fetchStats(); else { state.stats=null; refreshMain(); }
+}
+function clearKey(){
+  draftState.apiKey = "";
+  state.apiKey = "";
+  document.getElementById("draftKeyInput").value = "";
+  state.stats = null; state.statsError = null;
+  persistSettings();
+  updateStatusPill();
+  updateStormRingVisibility();
+  refreshMain();
+}
+
+/* ============================== Fetchers ============================== */
+function fetchStats(){
+  if(!state.apiKey){ state.statsError="nokey"; refreshMain(); updateStatusPill(); return; }
+  state.statsLoading = true; state.statsError = null;
+  refreshMain(); updateStatusPill();
+  const headers = { "x-api-key": state.apiKey };
+
+  // Step 1: resolve the display name to an Epic account ID.
+  fetch(ACCOUNT_URL+encodeURIComponent(state.playerName)+(state.accountType!=="epic"?("?platform="+state.accountType):""), { headers: headers })
+    .then(function(res){
+      if(res.status===401||res.status===403){ state.statsError="badkey"; return null; }
+      if(res.status===404){ state.statsError="notfound"; return null; }
+      if(!res.ok){ state.statsError="http"; return null; }
+      return res.json();
+    })
+    .then(function(accJson){
+      if(!accJson) return null;
+      const accData = (accJson && accJson.data) ? accJson.data : accJson;
+      const accountId = pick(accData, ["id","accountId","accountID","account.id"]);
+      if(!accountId){ state.statsError = "notfound"; return null; }
+      // Step 2: fetch stats for that account ID.
+      return fetch(STATS_URL+encodeURIComponent(accountId), { headers: headers }).then(function(res){
+        if(res.status===401||res.status===403){ state.statsError="badkey"; return null; }
+        if(res.status===404){ state.statsError="notfound"; return null; }
+        if(!res.ok){ state.statsError="http"; return null; }
+        return res.json().then(function(statsJson){
+          const statsData = (statsJson && statsJson.data) ? statsJson.data : statsJson;
+          // keep the matched display name alongside the stats payload for the "Matched account" line
+          statsData.account = statsData.account || { name: accData.displayName || accData.name || state.playerName };
+          return statsData;
+        });
+      });
+    })
+    .then(function(finalStats){
+      if(finalStats){
+        state.stats = finalStats;
+        state.lastUpdated = Date.now();
+        try{ localStorage.setItem("fnt_lastStats", JSON.stringify({data:state.stats, ts:state.lastUpdated})); }catch(e){}
+      }
+    })
+    .catch(function(){ state.statsError = "network"; })
+    .finally(function(){
+      state.statsLoading = false;
+      refreshMain(); updateStatusPill();
+    });
+}
+function fetchShop(){
+  state.shopLoading = true; state.shopError = null;
+  if(state.activeTab==="shop") refreshMain();
+  fetch(SHOP_URL).then(function(res){
+    if(!res.ok) throw new Error(String(res.status));
+    return res.json();
+  }).then(function(json){
+    state.shop = (json && json.data) ? json.data : json;
+  }).catch(function(){ state.shopError = "error"; })
+  .finally(function(){ state.shopLoading = false; if(state.activeTab==="shop") refreshMain(); });
+}
+function fetchNews(){
+  state.newsLoading = true; state.newsError = null;
+  if(state.activeTab==="news") refreshMain();
+  fetch(NEWS_URL).then(function(res){
+    if(!res.ok) throw new Error(String(res.status));
+    return res.json();
+  }).then(function(json){
+    state.news = (json && json.data) ? json.data : json;
+  }).catch(function(){ state.newsError = "error"; })
+  .finally(function(){ state.newsLoading = false; if(state.activeTab==="news") refreshMain(); });
+}
+function fetchLiquipedia(){
+  state.liqLoading = true; state.liqError = null;
+  if(state.activeTab==="competitive") refreshMain();
+  const url = LIQUIPEDIA_URL+"?action=opensearch&format=json&limit=1&search="+encodeURIComponent(state.playerName)+"&origin=*";
+  fetch(url).then(function(res){
+    if(!res.ok) throw new Error(String(res.status));
+    return res.json();
+  }).then(function(json){
+    const title = json && json[1] && json[1][0];
+    const link = json && json[3] && json[3][0];
+    state.liq = (title && link) ? {found:true, title:title, url:link} : {found:false};
+  }).catch(function(){ state.liqError = "unavailable"; state.liq = {found:false}; })
+  .finally(function(){ state.liqLoading = false; if(state.activeTab==="competitive") refreshMain(); });
+}
+
+/* ============================== Init ============================== */
+function init(){
+  loadPersisted();
+  updateHeaderIdentity();
+  setTab("overview");
+  updateStatusPill();
+  buildStormRing();
+  restartCountdown();
+  fetchShop();
+  fetchNews();
+  fetchLiquipedia();
+  if(state.apiKey) fetchStats();
+}
+document.addEventListener("DOMContentLoaded", init);
+</script>
+</body>
+</html>
